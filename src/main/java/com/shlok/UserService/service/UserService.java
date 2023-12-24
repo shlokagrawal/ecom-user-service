@@ -1,5 +1,6 @@
 package com.shlok.UserService.service;
 
+import com.shlok.UserService.dto.UserDto;
 import com.shlok.UserService.model.Role;
 import com.shlok.UserService.model.User;
 import com.shlok.UserService.repository.RoleRepository;
@@ -20,14 +21,14 @@ public class UserService {
         this.roleRepository = roleRepository;
     }
 
-    public User getUserDetails(Long userId){
+    public UserDto getUserDetails(Long userId){
         Optional<User> userOptional = userRepository.findById(userId);
         if (userOptional.isEmpty())
             return null;
-        return userOptional.get();
+        return UserDto.from(userOptional.get());
     }
 
-    public User setUserRoles(Long userId, List<Long> roleIds) {
+    public UserDto setUserRoles(Long userId, List<Long> roleIds) {
         Optional<User> userOptional = userRepository.findById(userId);
         Set<Role> roles = roleRepository.findAllByIdIn(roleIds);
 
@@ -40,6 +41,6 @@ public class UserService {
 
         User savedUser = userRepository.save(user);
 
-        return savedUser;
+        return UserDto.from(savedUser);
     }
 }
