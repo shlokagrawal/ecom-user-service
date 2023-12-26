@@ -25,9 +25,13 @@ public class AuthController {
         return authService.login(request.getEmail(), request.getPassword());
     }
 
-    @PostMapping("/logout")
-    public ResponseEntity<Void> logout(@RequestBody LogoutRequestDto request) {
-        return authService.logout(request.getToken(), request.getUserId());
+//    @PostMapping("/logout")
+//    public ResponseEntity<Void> logout(@RequestBody LogoutRequestDto request) {
+//        return authService.logout(request.getToken(), request.getUserId());
+//    }
+    @PostMapping("/logout/{id}")
+    public ResponseEntity<Void> logout(@PathVariable("id") Long userId, @RequestHeader("token") String token) {
+        return authService.logout(token, userId);
     }
 
     @PostMapping("/signup")
@@ -37,9 +41,8 @@ public class AuthController {
     }
 
     @PostMapping("/validate")
-    public ResponseEntity<SessionStatus> validateToken(ValidateTokenRequestDto request) {
+    public ResponseEntity<SessionStatus> validateToken(@RequestBody ValidateTokenRequestDto request) {
         SessionStatus sessionStatus = authService.validate(request.getToken(), request.getUserId());
-
         return new ResponseEntity<>(sessionStatus, HttpStatus.OK);
     }
 

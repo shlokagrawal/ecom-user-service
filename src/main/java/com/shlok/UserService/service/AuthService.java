@@ -1,7 +1,11 @@
 package com.shlok.UserService.service;
 
+import com.auth0.jwt.JWT;
+import com.auth0.jwt.interfaces.Claim;
+import com.auth0.jwt.interfaces.DecodedJWT;
 import com.shlok.UserService.dto.UserDto;
 import com.shlok.UserService.exception.InvalidCredentialException;
+import com.shlok.UserService.exception.InvalidTokenException;
 import com.shlok.UserService.exception.UserNotFoundException;
 import com.shlok.UserService.mapper.UserEntityDTOMapper;
 import com.shlok.UserService.model.Session;
@@ -9,6 +13,8 @@ import com.shlok.UserService.model.SessionStatus;
 import com.shlok.UserService.model.User;
 import com.shlok.UserService.repository.SessionRepository;
 import com.shlok.UserService.repository.UserRepository;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.MacAlgorithm;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -17,10 +23,11 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.MultiValueMapAdapter;
 
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Optional;
+import javax.crypto.SecretKey;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
 
 @Service
 public class AuthService {
@@ -50,7 +57,28 @@ public class AuthService {
         }
 
         //token generation
-        String token = RandomStringUtils.randomAlphanumeric(30);
+        MacAlgorithm alg = Jwts.SIG.HS256; // HS256 algo added for JWT
+        SecretKey key = alg.key().build(); // generating the secret key
+
+        //start adding the claims(payload)
+        Map<String, Object> jsonForJWT = new HashMap<>();
+        jsonForJWT.put("email", user.getEmail());
+        jsonForJWT.put("roles", user.getRoles());
+        jsonForJWT.put("createdAt", new Date());
+        jsonForJWT.put("expiryAt", new Date(LocalDate.now().plusDays(3).toEpochDay()));
+
+        String token = Jwts.builder()
+                .claims(jsonForJWT) // added the claims
+                .signWith(key, alg) // added the algo and key
+                .compact(); //building the token
+
+        //before session creation - when the user logs in remove the earlier session's token data and change its session status to ENDED.
+        List<Session> userSessions = sessionRepository.findSessionByUser_Id(user.getId());
+        for (Session session:userSessions){
+            session.setToken(null);
+            session.setSessionStatus(SessionStatus.ENDED);
+            sessionRepository.save(session);
+        }
 
         //session creation
         Session session = new Session();
@@ -65,7 +93,7 @@ public class AuthService {
 
         //setting up the headers
         MultiValueMapAdapter<String, String> headers = new MultiValueMapAdapter<>(new HashMap<>()); // MultiValueMapAdapter is a data structure given by spring boot to send value for header in request, because we don't send tokens from body. It can have single key and multiple value, we can use HashMap<Key, List<Value>> but spring recommends MultiValueMapAdapter.
-        headers.add(HttpHeaders.SET_COOKIE, "auth-token:" + token);
+        headers.add(HttpHeaders.SET_COOKIE,token);
 
 
         ResponseEntity<UserDto> response = new ResponseEntity<>(userDto, headers, HttpStatus.OK);
@@ -74,18 +102,15 @@ public class AuthService {
     }
 
     public ResponseEntity<Void> logout(String token, Long userId) {
-        Optional<Session> sessionOptional = sessionRepository.findByTokenAndUser_Id(token, userId);
-
-        if (sessionOptional.isEmpty()) {
-            return null;
+        SessionStatus sessionStatus = validate(token, userId);
+        if (sessionStatus.equals(SessionStatus.ENDED)){
+            throw new InvalidTokenException("User already logged out");
         }
-
+        Optional<Session> sessionOptional = sessionRepository.findByTokenAndUser_Id(token, userId);
         Session session = sessionOptional.get();
-
         session.setSessionStatus(SessionStatus.ENDED);
-
+        session.setToken(null);
         sessionRepository.save(session);
-
         return ResponseEntity.ok().build();
     }
 
@@ -93,21 +118,45 @@ public class AuthService {
         User user = new User();
         user.setEmail(email);
         user.setPassword(bCryptPasswordEncoder.encode(password));
-
         User savedUser = userRepository.save(user);
-
         return UserDto.from(savedUser);
     }
 
     public SessionStatus validate(String token, Long userId) {
+
+        // Check if token is not null
+        if (token == null) {
+            throw new InvalidTokenException("Token is invalid");
+        }
+
+        // TODO: Check expiry
+        // Jwts Parser -> Parse the encoded JWT token to read the claims
+        DecodedJWT decodedJWT = JWT.decode(token);
+
+        // Print & Read all claims
+        Map<String, Claim> claims = decodedJWT.getClaims();
+        for (Map.Entry<String, Claim> entry : claims.entrySet()) {
+            System.out.println(entry.getKey() + ": " + entry.getValue());
+        }
+
+        // Check expiry
+        long expiryTime = claims.get("expiryAt").asLong();
+        if (expiryTime < LocalDate.now().toEpochDay()) {
+            return SessionStatus.ENDED;
+        }
+
+        // Verifying from DB if session exists
         Optional<Session> sessionOptional = sessionRepository.findByTokenAndUser_Id(token, userId);
 
-        if (sessionOptional.isEmpty()) {
-            return null;
+        // As we know token is unique, we can also find only by token,
+        // but for best practices, we use findByTokenAndUser_Id();
+        if (sessionOptional.isEmpty() || sessionOptional.get().getSessionStatus().equals(SessionStatus.ENDED)) {
+            throw new InvalidTokenException("Token is invalid");
         }
 
         return SessionStatus.ACTIVE;
     }
+
 
     public ResponseEntity<List<Session>> getAllSession() {
         List<Session> sessions = sessionRepository.findAll();
