@@ -1,0 +1,21 @@
+Fundamental APIs for auth are already given by Spring Security OAuth2
+1. /login
+2. /logout
+3. /signup
+4. /validate -> to validate the token from Resource Service to Auth Service. [ basically I will make a call to Auth Service get the token, then I will make a call to Resource Service with the token, then Resource Service will internally make a call to Auth Service to validate the token ]
+5. /register -> for registering a new client [ client is basically the service which will rely on Auth Service for authentication ]
+
+// Central AuthService - In real world, we will have a central auth service which will be used by all the micro-services for authentication. And we will no need to implement auth in each and every micro-service. Each micro-service will become a client of the central auth service. And this is how real companies work.
+// so what we are building right now is actually a production level application. This central auth service will be used by all the micro-services which we have built till now and which we will build in future.
+
+// Below comments are for knowledge purpose only. Not related to this project.
+// Apart from this lets say employees are login to their company's portal. Then it works slightly different.
+// lets say developer[employee] have dev portal, database portal, github, bitbucket all the tools which are required for developer and are given by their company.
+// Something called as LDAP[Lightweight directory access protocol] based authentication.
+// for example, if I have my userid and password and I am google employee, can I login to google's codebase from my personal laptop? No, I can't.
+// Because if I can login to google's codebase from my personal laptop, by just email and password, then I can steal the code and sell it to other companies. And is is not safe. Google want some extra security.
+// So for that extra security, companies uses LDAP based authentication. Which is hardware based authentication.
+// So whenever you install OS in your laptop, there is something called as Active Directory. Active Directory is basically a folder which is present in your laptop. And this folder is only accessible by the admin of the device.
+// So whenever company gives you a laptop, they will create a user for you in the Active Directory. And they will give you the username and password for that user. Then company will lock the Active Directory folder. So that you can't access it. Only admin can access it.
+// Now whenever you want to login to any of the company's portal, you will enter your username and password. Then your Active Directory folder information will be sent to the server. And server will validate your username and password with the Active Directory folder information. And if it matches, then only you will be able to login.
+// Active Directories  -> only the admin user of the device can access
