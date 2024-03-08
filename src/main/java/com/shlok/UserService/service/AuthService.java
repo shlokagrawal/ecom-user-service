@@ -3,6 +3,10 @@ package com.shlok.UserService.service;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.interfaces.Claim;
 import com.auth0.jwt.interfaces.DecodedJWT;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shlok.UserService.config.KafkaProducerConfig;
+import com.shlok.UserService.dto.SendEmailDto;
 import com.shlok.UserService.dto.UserDto;
 import com.shlok.UserService.exception.InvalidCredentialException;
 import com.shlok.UserService.exception.InvalidTokenException;
@@ -34,11 +38,15 @@ public class AuthService {
     private UserRepository userRepository;
     private SessionRepository sessionRepository;
     private BCryptPasswordEncoder bCryptPasswordEncoder;
+    private KafkaProducerConfig kafkaProducerConfig;
+    private ObjectMapper objectMapper;
 
-    public AuthService(UserRepository userRepository, SessionRepository sessionRepository, BCryptPasswordEncoder bCryptPasswordEncoder) {
+    public AuthService(UserRepository userRepository, SessionRepository sessionRepository, BCryptPasswordEncoder bCryptPasswordEncoder, KafkaProducerConfig kafkaProducerConfig, ObjectMapper objectMapper) {
         this.userRepository = userRepository;
         this.sessionRepository = sessionRepository;
         this.bCryptPasswordEncoder = bCryptPasswordEncoder;
+        this.kafkaProducerConfig = kafkaProducerConfig;
+        this.objectMapper = objectMapper;
     }
 
     public ResponseEntity<UserDto> login(String email, String password) {
@@ -62,7 +70,8 @@ public class AuthService {
 
         //start adding the claims(payload)
         Map<String, Object> jsonForJWT = new HashMap<>();
-        jsonForJWT.put("email", user.getEmail());
+//        jsonForJWT.put("email", user.getEmail()); adding email is more vulnerable, so we will not add it. Because while decoding the token, hacker or anyone can see the email.
+        jsonForJWT.put("userId", user.getId());
         jsonForJWT.put("roles", user.getRoles());
         jsonForJWT.put("createdAt", new Date());
         jsonForJWT.put("expiryAt", new Date(LocalDate.now().plusDays(3).toEpochDay()));
@@ -119,6 +128,20 @@ public class AuthService {
         user.setEmail(email);
         user.setPassword(bCryptPasswordEncoder.encode(password));
         User savedUser = userRepository.save(user);
+
+        // if a user has signed up successfully, then push an event inside the queue with a particular topic in Kafka.
+        try {
+            SendEmailDto sendEmailDto = new SendEmailDto();
+            sendEmailDto.setTo(savedUser.getEmail());
+            sendEmailDto.setSubject("Signup Successful!");
+            sendEmailDto.setBody("Welcome to our E-Commerce platform!");
+            sendEmailDto.setFrom("dummymail01012000@gmail.com");
+            kafkaProducerConfig.sendMessage("user-signup", objectMapper.writeValueAsString(sendEmailDto));
+        } catch (JsonProcessingException e) {
+            System.out.println("Something went wrong while sending the message to Kafka");
+        }
+
+
         return UserDto.from(savedUser);
     }
 
