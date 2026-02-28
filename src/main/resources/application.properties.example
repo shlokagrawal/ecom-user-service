@@ -1,21 +1,21 @@
 # Database Connection Settings
+# Copy this file to application.properties and fill in your values
 
 # Local MySQL server
 spring.datasource.url=jdbc:mysql://127.0.0.1:3306/ecomusers
 spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
-spring.datasource.username=root
-spring.datasource.password=7020751763
+spring.datasource.username=<your-db-username>
+spring.datasource.password=<your-db-password>
 
-# AWS RDS MySQL server
-#spring.datasource.url=jdbc:mysql://user-service-db.c5qs8i6cm0o9.us-east-1.rds.amazonaws.com:3306/ecomusers
+# AWS RDS MySQL server (uncomment and fill in for cloud deployment)
+#spring.datasource.url=jdbc:mysql://<your-rds-endpoint>:3306/ecomusers
 #spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
-#spring.datasource.username=admin123
-#spring.datasource.password=admin123
+#spring.datasource.username=<your-rds-username>
+#spring.datasource.password=<your-rds-password>
 
 # Hibernate Settings
 spring.jpa.show-sql=true
 spring.jpa.properties.hibernate.show-sql=true
-#spring.jpa.generate-ddl=true - because we are using flyway, we don't need to generate ddl using spring data jpa.
 spring.jpa.hibernate.ddl-auto=validate
 spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQLDialect
 
